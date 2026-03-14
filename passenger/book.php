@@ -1,24 +1,27 @@
 <?php
-// 1. LOGIC FIRST: Essential for redirecting without "Headers already sent" errors.
 ob_start();
 include("../includes/auth_check.php");
 include("../config/db.php");
 
-// Get the Schedule ID and the specific Travel Date passed from search.php
+$selected_seats = isset($_GET['seats']) ? $_GET['seats'] : "";
 $schedule_id = isset($_GET['schedule_id']) ? intval($_GET['schedule_id']) : 0;
 $travel_date = isset($_GET['date']) ? mysqli_real_escape_string($conn, $_GET['date']) : date('Y-m-d');
 
+// Logic remains the same as your provided script
 if (isset($_POST['book'])) {
     $passenger_name = mysqli_real_escape_string($conn, $_POST['passenger_name']);
     $age = intval($_POST['age']);
     $contact = mysqli_real_escape_string($conn, $_POST['contact']);
     $user_id = $_SESSION['user_id'];
-    $fare = $_POST['fare'];
+    $selected_seats = $_POST['selected_seats'];
 
-    // Generate a unique PNR (Passenger Name Record) for the ticket
+    $seat_array = explode(",", $selected_seats);
+    $seat_count = count($seat_array);
+    $fare_per_seat = $_POST['fare'];
+    $total_fare = $fare_per_seat * $seat_count;
+
     $pnr = "HX-" . strtoupper(substr(bin2hex(random_bytes(3)), 0, 6));
 
-    /* CAPACITY CHECK: Ensure the pod isn't overbooked for this specific date */
     $cap_query = $conn->prepare("
         SELECT p.capacity, 
         (SELECT COUNT(*) FROM bookings WHERE schedule_id = ? AND travel_date = ?) as booked_count 
@@ -31,23 +34,29 @@ if (isset($_POST['book'])) {
     $cap_res = $cap_query->get_result()->fetch_assoc();
 
     if ($cap_res['booked_count'] >= $cap_res['capacity']) {
-        echo "<script>alert('Error: This corridor is fully booked for the selected date.'); window.location.href='search.php';</script>";
+        echo "<script>alert('Error: Corridor fully booked.'); window.location.href='search.php';</script>";
         exit();
     }
 
-    // INSERT: Including the new travel_date and pnr_number columns
-    $stmt = $conn->prepare("INSERT INTO bookings (user_id, schedule_id, travel_date, pnr_number, passenger_name, age, contact, fare, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Pending')");
-    $stmt->bind_param("iisssisd", $user_id, $schedule_id, $travel_date, $pnr, $passenger_name, $age, $contact, $fare);
+    $stmt = $conn->prepare("INSERT INTO bookings 
+    (user_id, schedule_id, travel_date, pnr_number, passenger_name, age, contact, fare, seats, status) 
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Pending')");
+
+    $stmt->bind_param("iisssisds", $user_id, $schedule_id, $travel_date, $pnr, $passenger_name, $age, $contact, $total_fare, $selected_seats);
 
     if ($stmt->execute()) {
         $booking_id = $stmt->insert_id;
         $stmt->close();
+        foreach($seat_array as $seat){
+            $stmtSeat = $conn->prepare("UPDATE seat_reservations SET status='booked' WHERE seat_id=? AND schedule_id=? AND travel_date=?");
+            $stmtSeat->bind_param("iis",$seat,$schedule_id,$travel_date);
+            $stmtSeat->execute();
+        }
         header("Location: payment.php?booking_id=$booking_id");
         exit();
     }
 }
 
-// 2. FETCH ROUTE DETAILS
 $stmt = $conn->prepare("
     SELECT s.fare, r.source, r.destination, p.pod_name, s.departure_time 
     FROM schedules s 
@@ -60,11 +69,16 @@ $stmt->execute();
 $sched = $stmt->get_result()->fetch_assoc();
 $stmt->close();
 
-if (!$sched) {
-    die("Invalid Protocol ID. Please return to the search terminal.");
+if (!$sched) { die("Invalid Protocol ID."); }
+
+$seat_names_display = "N/A";
+if(!empty($selected_seats)){
+    $resS = mysqli_query($conn, "SELECT seat_number FROM seats WHERE id IN ($selected_seats)");
+    $s_list = [];
+    while($rS = mysqli_fetch_assoc($resS)){ $s_list[] = $rS['seat_number']; }
+    $seat_names_display = implode(", ", $s_list);
 }
 
-// 3. START UI
 include("../includes/passenger_header.php");
 ?>
 
@@ -74,119 +88,122 @@ include("../includes/passenger_header.php");
     --accent: #f97316;
     --accent-glow: rgba(249, 115, 22, 0.4);
     --glass: rgba(255, 255, 255, 0.03);
-    --glass-border: rgba(255, 255, 255, 0.1);
+    --glass-border: rgba(255, 255, 255, 0.08);
+    --card-inner: rgba(15, 23, 42, 0.6);
 }
 
-body { 
-    background: var(--bg-deep) !important; 
-    color: #f8fafc; 
-    font-family: 'Manrope', sans-serif; 
-}
+body { background: var(--bg-deep) !important; color: #f8fafc; font-family: 'Manrope', sans-serif; }
 
-.pbook-page {
-    max-width: 850px;
-    margin: auto;
-    padding: 60px 20px;
-}
+.pbook-page { max-width: 850px; margin: auto; padding: 60px 20px; }
 
+/* Main Glass Card */
 .pbook-glass-card {
     background: var(--glass);
     border: 1px solid var(--glass-border);
     padding: 50px;
     border-radius: 40px;
-    backdrop-filter: blur(20px);
+    backdrop-filter: blur(40px);
     box-shadow: 0 40px 100px rgba(0,0,0,0.5);
     position: relative;
     overflow: hidden;
 }
 
-/* Futuristic grid background effect */
+/* Futuristic background glow */
 .pbook-glass-card::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background-image: linear-gradient(var(--glass-border) 1px, transparent 1px), 
-                      linear-gradient(90deg, var(--glass-border) 1px, transparent 1px);
-    background-size: 50px 50px;
-    opacity: 0.1;
-    z-index: -1;
+    content: ""; position: absolute; top: -10%; right: -10%;
+    width: 300px; height: 300px; background: var(--accent);
+    filter: blur(150px); opacity: 0.1; z-index: -1;
 }
 
 .pbook-header { text-align: center; margin-bottom: 40px; }
-.pbook-header h2 { font-family: 'Sora'; font-size: 28px; margin: 0; }
-.pbook-header p { color: var(--accent); font-weight: 700; letter-spacing: 2px; text-transform: uppercase; font-size: 11px; margin-top: 8px; }
+.pbook-header h2 { font-family: 'Sora'; font-size: 32px; font-weight: 800; margin: 0; background: linear-gradient(to right, #fff, #94a3b8); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+.pbook-header p { color: var(--accent); letter-spacing: 4px; text-transform: uppercase; font-size: 10px; font-weight: 800; margin-top: 10px; }
 
-.reservation-details {
-    display: flex;
-    justify-content: space-between;
-    background: rgba(255,255,255,0.02);
-    padding: 30px;
-    border-radius: 24px;
-    margin-bottom: 40px;
-    border: 1px solid var(--glass-border);
-}
-
-.detail-item span { font-size: 9px; color: #64748b; text-transform: uppercase; display: block; letter-spacing: 1.5px; margin-bottom: 6px; }
-.detail-item strong { font-family: 'Sora'; font-size: 18px; color: #fff; }
-
-.pbook-form-grid {
+/* Visual Manifest Summary */
+.manifest-summary {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 25px;
+    grid-template-columns: 2fr 1fr;
+    gap: 20px;
+    margin-bottom: 40px;
 }
 
-.pbook-group { margin-bottom: 10px; }
-.pbook-group label {
-    display: block;
-    font-size: 10px;
-    text-transform: uppercase;
-    color: #94a3b8;
-    margin-bottom: 12px;
-    letter-spacing: 1.5px;
-    font-weight: 700;
+.summary-box {
+    background: var(--card-inner);
+    border: 1px solid var(--glass-border);
+    padding: 25px;
+    border-radius: 24px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
 }
+
+.summary-label { font-size: 10px; color: #64748b; text-transform: uppercase; letter-spacing: 2px; margin-bottom: 5px; font-weight: 700; }
+.summary-value { font-family: 'Sora'; font-size: 18px; color: #fff; font-weight: 700; }
+.summary-value.highlight { color: var(--accent); }
+
+/* Form Elements */
+.pbook-form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 25px; }
+.full-width { grid-column: 1 / -1; }
+
+.input-container { position: relative; }
+.input-container label { display: block; font-size: 11px; color: #94a3b8; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 1.5px; font-weight: 700; }
 
 .pbook-input {
     width: 100%;
-    padding: 16px;
-    background: #0f172a !important;
+    padding: 16px 20px;
+    background: rgba(0,0,0,0.3) !important;
     border: 1px solid var(--glass-border);
-    border-radius: 14px;
+    border-radius: 16px;
     color: white;
     font-size: 15px;
     transition: 0.3s;
 }
 
 .pbook-input:focus {
-    border-color: var(--accent);
     outline: none;
-    box-shadow: 0 0 15px var(--accent-glow);
+    border-color: var(--accent);
+    box-shadow: 0 0 20px var(--accent-glow);
+    background: rgba(0,0,0,0.5) !important;
 }
 
+/* Button Styling */
 .pbook-btn {
     grid-column: 1 / -1;
-    padding: 20px;
+    padding: 22px;
     background: var(--accent);
     color: white;
     border: none;
-    border-radius: 16px;
+    border-radius: 20px;
     font-weight: 800;
+    font-size: 16px;
     text-transform: uppercase;
-    letter-spacing: 2px;
+    letter-spacing: 3px;
     cursor: pointer;
     margin-top: 20px;
-    box-shadow: 0 10px 25px var(--accent-glow);
-    transition: 0.4s;
+    box-shadow: 0 15px 35px var(--accent-glow);
+    transition: 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
 }
 
 .pbook-btn:hover {
-    transform: translateY(-4px);
+    transform: translateY(-5px) scale(1.02);
+    box-shadow: 0 25px 50px var(--accent-glow);
     filter: brightness(1.1);
 }
 
-@media (max-width: 650px) {
+.fare-badge {
+    display: inline-block;
+    background: rgba(249, 115, 22, 0.1);
+    border: 1px solid var(--accent);
+    padding: 4px 12px;
+    border-radius: 8px;
+    margin-left: 10px;
+    font-size: 18px;
+}
+
+@media (max-width: 768px) {
+    .manifest-summary { grid-template-columns: 1fr; }
     .pbook-form-grid { grid-template-columns: 1fr; }
-    .reservation-details { flex-direction: column; gap: 20px; text-align: center; }
+    .pbook-glass-card { padding: 30px; }
 }
 </style>
 
@@ -194,44 +211,58 @@ body {
     <div class="pbook-glass-card">
         <div class="pbook-header">
             <h2>Passenger Manifest</h2>
-            <p>Initiating Digital Reservation Protocol</p>
+            <p>Authorization Required</p>
         </div>
 
-        <div class="reservation-details">
-            <div class="detail-item">
-                <span>Route</span>
-                <strong><?= htmlspecialchars($sched['source']) ?> ⌬ <?= htmlspecialchars($sched['destination']) ?></strong>
+        <div class="manifest-summary">
+            <div class="summary-box">
+                <span class="summary-label">Route Corridor</span>
+                <span class="summary-value"><?= htmlspecialchars($sched['source']) ?> <span style="color:var(--accent)">⇢</span> <?= htmlspecialchars($sched['destination']) ?></span>
+                
+                <div style="margin-top: 15px; display: flex; gap: 20px;">
+                    <div>
+                        <span class="summary-label">Assigned Vessel</span>
+                        <span class="summary-value" style="font-size:14px;"><?= htmlspecialchars($sched['pod_name']) ?></span>
+                    </div>
+                    <div>
+                        <span class="summary-label">Date</span>
+                        <span class="summary-value" style="font-size:14px;"><?= date('d M, Y', strtotime($travel_date)) ?></span>
+                    </div>
+                </div>
             </div>
-            <div class="detail-item" style="text-align: center;">
-                <span>Travel Date</span>
-                <strong><?= date('d M, Y', strtotime($travel_date)) ?></strong>
-            </div>
-            <div class="detail-item" style="text-align: right;">
-                <span>Vessel</span>
-                <strong><?= htmlspecialchars($sched['pod_name']) ?></strong>
+
+            <div class="summary-box" style="align-items: center; border-color: var(--accent);">
+                <span class="summary-label">Selected Seats</span>
+                <span class="summary-value highlight" style="font-size: 28px;"><?= $seat_names_display ?></span>
             </div>
         </div>
 
         <form method="POST" class="pbook-form-grid">
             <input type="hidden" name="fare" value="<?= $sched['fare'] ?>">
-            
-            <div class="pbook-group" style="grid-column: 1 / -1;">
-                <label>Full Passenger Name</label>
-                <input type="text" name="passenger_name" class="pbook-input" placeholder="Name as per Government ID" required>
+            <input type="hidden" name="selected_seats" value="<?= htmlspecialchars($selected_seats) ?>">
+
+            <div class="input-container full-width">
+                <label>Legal Passenger Name</label>
+                <input type="text" name="passenger_name" class="pbook-input" placeholder="Full name as per government ID" required>
             </div>
 
-            <div class="pbook-group">
+            <div class="input-container">
                 <label>Age</label>
                 <input type="number" name="age" class="pbook-input" placeholder="Years" required min="1" max="110">
             </div>
 
-            <div class="pbook-group">
-                <label>Contact Number</label>
+            <div class="input-container">
+                <label>Comm-Link (Contact)</label>
                 <input type="text" name="contact" class="pbook-input" placeholder="+91 XXXXX XXXXX" required>
             </div>
 
+            <?php 
+                $num_seats = count(explode(",", $selected_seats));
+                $total_display = number_format($sched['fare'] * $num_seats);
+            ?>
+
             <button type="submit" name="book" class="pbook-btn">
-                Confirm Reservation & Pay ₹<?= number_format($sched['fare']) ?>
+                Confirm & Pay <span class="fare-badge">₹<?= $total_display ?></span>
             </button>
         </form>
     </div>

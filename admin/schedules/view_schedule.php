@@ -1,6 +1,7 @@
 <?php
 include("../../includes/admin_check.php");
 include("../../config/db.php");
+include("../../includes/admin_header.php"); 
 
 $result = $conn->query("
     SELECT s.id, r.source, r.destination, p.pod_name,
@@ -11,169 +12,143 @@ $result = $conn->query("
 ");
 ?>
 
-<!DOCTYPE html>
-<html>
-<head>
-    <title>View Schedules | Admin</title>
+<style>
+:root {
+    --bg-deep: #060a16;
+    --accent: #f97316;
+    --glass-surface: rgba(255, 255, 255, 0.03);
+    --glass-border: rgba(255, 255, 255, 0.08);
+    --text-dim: #94a3b8;
+    --danger: #ef4444;
+    --success: #22c55e;
+}
 
-    <style>
-    /* ===== ADMIN SCHEDULE LIST ===== */
-    body {
-        margin: 0;
-        font-family: Arial, sans-serif;
-        background: #eef2f5;
-    }
+body {
+    background-color: var(--bg-deep);
+    color: #f8fafc;
+    font-family: 'Manrope', sans-serif;
+}
 
-    .adm-page {
-        min-height: 100vh;
-        padding: 35px 15px;
-    }
+.adm-page {
+    max-width: 1300px;
+    margin: auto;
+    padding: 40px 25px;
+}
 
-    .adm-box {
-        max-width: 1000px;
-        margin: auto;
-        background: #ffffff;
-        padding: 30px;
-        border-radius: 14px;
-        box-shadow: 0 6px 22px rgba(0,0,0,0.15);
-    }
+.adm-box {
+    background: var(--glass-surface);
+    backdrop-filter: blur(20px);
+    border: 1px solid var(--glass-border);
+    border-radius: 35px;
+    padding: 40px;
+}
 
-    .adm-box h2 {
-        text-align: center;
-        color: #0b3c5d;
-        margin-bottom: 25px;
-    }
+.adm-box h2 {
+    font-family: 'Sora';
+    font-size: 32px;
+    margin: 0;
+    color: #fff;
+}
 
-    .adm-top-actions {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: 20px;
-        flex-wrap: wrap;
-        gap: 10px;
-    }
+.adm-top-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 30px;
+}
 
-    .adm-btn {
-        padding: 10px 16px;
-        border-radius: 6px;
-        font-weight: bold;
-        text-decoration: none;
-        color: #fff;
-        display: inline-block;
-        font-size: 14px;
-    }
+.btn-add {
+    background: var(--accent);
+    color: #000;
+    padding: 12px 24px;
+    border-radius: 12px;
+    font-weight: 800;
+    text-decoration: none;
+    font-size: 12px;
+    text-transform: uppercase;
+}
 
-    .adm-btn-add {
-        background: #27ae60;
-    }
+table.adm-table {
+    width: 100%;
+    border-collapse: collapse;
+}
 
-    .adm-btn-add:hover {
-        background: #219150;
-    }
+.adm-table th {
+    text-align: left;
+    padding: 20px;
+    color: var(--accent);
+    font-size: 11px;
+    text-transform: uppercase;
+    border-bottom: 1px solid var(--glass-border);
+}
 
-    .adm-btn-back {
-        background: #0b3c5d;
-    }
+.adm-table td {
+    padding: 22px 20px;
+    border-bottom: 1px solid rgba(255,255,255,0.02);
+}
 
-    .adm-btn-back:hover {
-        background: #09507a;
-    }
+.route-cell { font-weight: 700; color: #fff; }
+.fare-cell { font-weight: 800; color: var(--success); }
 
-    .adm-btn-delete {
-        background: #e74c3c;
-        padding: 8px 12px;
-        border-radius: 5px;
-        font-size: 13px;
-    }
-
-    .adm-btn-delete:hover {
-        background: #c0392b;
-    }
-
-    .adm-table-wrap {
-        overflow-x: auto;
-    }
-
-    table.adm-table {
-        width: 100%;
-        border-collapse: collapse;
-        margin-top: 15px;
-        font-size: 14px;
-    }
-
-    .adm-table th,
-    .adm-table td {
-        padding: 12px 10px;
-        border-bottom: 1px solid #ddd;
-        text-align: center;
-        white-space: nowrap;
-    }
-
-    .adm-table th {
-        background: #0b3c5d;
-        color: #fff;
-    }
-
-    .adm-table tr:hover {
-        background: #f5f9fc;
-    }
-
-    @media (max-width: 700px) {
-        .adm-table th,
-        .adm-table td {
-            font-size: 13px;
-            padding: 10px;
-        }
-    }
-    </style>
-</head>
-
-<body>
+.adm-btn-delete {
+    color: var(--danger);
+    text-decoration: none;
+    font-size: 11px;
+    font-weight: 800;
+    border: 1px solid rgba(239, 68, 68, 0.2);
+    padding: 6px 14px;
+    border-radius: 8px;
+}
+</style>
 
 <div class="adm-page">
     <div class="adm-box">
-
-        <h2>Hyperloop Schedules</h2>
-
         <div class="adm-top-actions">
-            <a href="add_schedule.php" class="adm-btn adm-btn-add">➕ Add Schedule</a>
-            <a href="../dashboard.php" class="adm-btn adm-btn-back">⬅ Admin Dashboard</a>
+            <div>
+                <h2>Active Timetable</h2>
+                <p style="color: var(--text-dim); font-size: 14px;">Review and manage upcoming trips.</p>
+            </div>
+            <a href="add_schedule.php" class="btn-add">+ Add Trip</a>
         </div>
 
         <div class="adm-table-wrap">
             <table class="adm-table">
-                <tr>
-                    <th>ID</th>
-                    <th>Route</th>
-                    <th>Pod</th>
-                    <th>Departure</th>
-                    <th>Arrival</th>
-                    <th>Fare ($)</th>
-                    <th>Action</th>
-                </tr>
-
-                <?php while($row = $result->fetch_assoc()){ ?>
-                <tr>
-                    <td><?= htmlspecialchars($row['id']) ?></td>
-                    <td><?= htmlspecialchars($row['source']) ?> → <?= htmlspecialchars($row['destination']) ?></td>
-                    <td><?= htmlspecialchars($row['pod_name']) ?></td>
-                    <td><?= htmlspecialchars($row['departure_time']) ?></td>
-                    <td><?= htmlspecialchars($row['arrival_time']) ?></td>
-                    <td><?= htmlspecialchars(number_format($row['fare'], 2)) ?></td>
-                    <td>
-                        <a href="delete_schedule.php?id=<?= $row['id'] ?>"
-                           class="adm-btn-delete"
-                           onclick="return confirm('Delete this schedule?')">
-                           ❌ Delete
-                        </a>
-                    </td>
-                </tr>
-                <?php } ?>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Trip Route</th>
+                        <th>Pod Name</th>
+                        <th>Leaves At</th>
+                        <th>Arrives At</th>
+                        <th>Price</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php while($row = $result->fetch_assoc()){ ?>
+                    <tr>
+                        <td style="color: var(--text-dim);">#<?= str_pad($row['id'], 3, '0', STR_PAD_LEFT) ?></td>
+                        <td class="route-cell">
+                            <?= htmlspecialchars($row['source']) ?> to <?= htmlspecialchars($row['destination']) ?>
+                        </td>
+                        <td>
+                            <span style="background: rgba(255,255,255,0.05); padding: 4px 10px; border-radius: 6px; font-size: 12px;">
+                                <?= htmlspecialchars($row['pod_name']) ?>
+                            </span>
+                        </td>
+                        <td><?= date('h:i A', strtotime($row['departure_time'])) ?></td>
+                        <td><?= date('h:i A', strtotime($row['arrival_time'])) ?></td>
+                        <td class="fare-cell">$<?= number_format($row['fare'], 2) ?></td>
+                        <td>
+                            <a href="delete_schedule.php?id=<?= $row['id'] ?>" 
+                               class="adm-btn-delete" 
+                               onclick="return confirm('Cancel this trip?')">Cancel Trip</a>
+                        </td>
+                    </tr>
+                    <?php } ?>
+                </tbody>
             </table>
         </div>
-
     </div>
 </div>
-
-</body>
-</html>
+<?php include("../../includes/footer.php"); ?>

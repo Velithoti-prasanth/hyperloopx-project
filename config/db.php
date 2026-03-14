@@ -1,16 +1,18 @@
 <?php
 $host = "localhost";
-$user = "root";        // XAMPP default
-$pass = "";            // XAMPP default
-$db   = "hyperloopx";  // HyperloopX database
-$port = 3307;          // IMPORTANT: same as your working project
+$user = "root";        
+$pass = "";            
+$db   = "hyperloopx";  
+$port = 3307;          
 
 $conn = new mysqli($host, $user, $pass, $db, $port);
 
 if ($conn->connect_error) {
     die("Database connection failed: " . $conn->connect_error);
 }
-// else {
-//     echo "Database connected successfully";
-// }
+
+/* DEFINE BASE_URL ONLY IF NOT ALREADY DEFINED */
+if (!defined('BASE_URL')) {
+    define("BASE_URL", "/HYPERLOOPX_FULL_PROJECT/");
+}
 ?>

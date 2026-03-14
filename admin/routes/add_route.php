@@ -1,6 +1,7 @@
 <?php
 include("../../includes/admin_check.php");
 include("../../config/db.php");
+include("../../includes/admin_header.php"); 
 
 if (isset($_POST['add_route'])) {
     $source = trim($_POST['source']);
@@ -16,129 +17,134 @@ if (isset($_POST['add_route'])) {
     $stmt->execute();
     $stmt->close();
 
-    header("Location: view_routes.php");
+    echo "<script>window.location.href='view_routes.php';</script>";
     exit();
 }
 ?>
 
-<!DOCTYPE html>
-<html>
-<head>
-    <title>Add Route | Admin</title>
+<style>
+:root {
+    --bg-deep: #060a16;
+    --accent: #f97316;
+    --accent-glow: rgba(249, 115, 22, 0.4);
+    --glass-surface: rgba(255, 255, 255, 0.03);
+    --glass-border: rgba(255, 255, 255, 0.1);
+    --text-dim: #94a3b8;
+}
 
-    <style>
-    /* ===== ADMIN ADD ROUTE ===== */
-    body {
-        margin: 0;
-        font-family: Arial, sans-serif;
-        background: #eef2f5;
-    }
+body {
+    background-color: var(--bg-deep);
+    background-image: radial-gradient(circle at 50% 50%, rgba(249, 115, 22, 0.02) 0%, transparent 50%);
+    color: #f8fafc;
+    font-family: 'Manrope', sans-serif;
+}
 
-    .adm-page {
-        min-height: 100vh;
-        padding: 40px 15px;
-    }
+.adm-page {
+    min-height: calc(100vh - 80px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 20px;
+}
 
-    .adm-card {
-        max-width: 450px;
-        margin: auto;
-        background: #ffffff;
-        padding: 30px;
-        border-radius: 14px;
-        box-shadow: 0 6px 22px rgba(0,0,0,0.15);
-    }
+.adm-card {
+    width: 100%;
+    max-width: 480px;
+    background: var(--glass-surface);
+    backdrop-filter: blur(25px);
+    border: 1px solid var(--glass-border);
+    padding: 40px;
+    border-radius: 35px;
+    box-shadow: 0 40px 100px rgba(0,0,0,0.6);
+}
 
-    .adm-card h2 {
-        text-align: center;
-        color: #0b3c5d;
-        margin-bottom: 25px;
-    }
+.adm-card h2 {
+    font-family: 'Sora';
+    font-size: 24px;
+    text-align: center;
+    margin-bottom: 30px;
+    color: #fff;
+}
 
-    .adm-form label {
-        display: block;
-        font-weight: bold;
-        margin-bottom: 6px;
-        color: #333;
-    }
+.adm-card h2 span { color: var(--accent); }
 
-    .adm-form input {
-        width: 100%;
-        padding: 12px;
-        margin-bottom: 15px;
-        border-radius: 6px;
-        border: 1px solid #ccc;
-        font-size: 14px;
-    }
+.adm-form label {
+    display: block;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--accent);
+    margin-top: 20px;
+    font-weight: 800;
+}
 
-    .adm-form input:focus {
-        border-color: #0b3c5d;
-        outline: none;
-    }
+.adm-form input {
+    width: 100%;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--glass-border);
+    padding: 14px;
+    margin-top: 8px;
+    border-radius: 12px;
+    color: #fff;
+    font-size: 14px;
+}
 
-    .adm-btn {
-        width: 100%;
-        padding: 12px;
-        font-weight: bold;
-        border-radius: 6px;
-        border: none;
-        cursor: pointer;
-        font-size: 15px;
-        color: #fff;
-        margin-top: 5px;
-    }
+.adm-btn {
+    width: 100%;
+    padding: 16px;
+    margin-top: 35px;
+    background: var(--accent);
+    color: #000;
+    border: none;
+    border-radius: 14px;
+    font-weight: 800;
+    text-transform: uppercase;
+    cursor: pointer;
+    box-shadow: 0 10px 20px var(--accent-glow);
+}
 
-    .adm-btn-save {
-        background: #27ae60;
-    }
+.adm-back {
+    display: block;
+    text-align: center;
+    margin-top: 25px;
+    text-decoration: none;
+    font-size: 12px;
+    color: var(--text-dim);
+}
 
-    .adm-btn-save:hover {
-        background: #219150;
-    }
-
-    .adm-back {
-        display: block;
-        text-align: center;
-        margin-top: 15px;
-        text-decoration: none;
-        font-weight: bold;
-        color: #0b3c5d;
-    }
-
-    .adm-back:hover {
-        text-decoration: underline;
-    }
-    </style>
-</head>
-
-<body>
+.form-row { display: flex; gap: 15px; }
+.form-row > div { flex: 1; }
+</style>
 
 <div class="adm-page">
     <div class="adm-card">
-
-        <h2>Add Hyperloop Route</h2>
+        <h2>Add New <span>Route</span></h2>
 
         <form method="POST" class="adm-form">
-            <label>Source Station</label>
-            <input type="text" name="source" required>
+            <label>Starting City</label>
+            <input type="text" name="source" placeholder="e.g. London" required>
 
-            <label>Destination Station</label>
-            <input type="text" name="destination" required>
+            <label>Destination City</label>
+            <input type="text" name="destination" placeholder="e.g. Paris" required>
 
-            <label>Distance (km)</label>
-            <input type="number" step="0.01" name="distance" required>
+            <div class="form-row">
+                <div>
+                    <label>Distance (KM)</label>
+                    <input type="number" step="0.01" name="distance" placeholder="0.00" required>
+                </div>
+                <div>
+                    <label>Travel Time (Min)</label>
+                    <input type="number" name="duration" placeholder="0" required>
+                </div>
+            </div>
 
-            <label>Duration (minutes)</label>
-            <input type="number" name="duration" required>
-
-            <button type="submit" name="add_route" class="adm-btn adm-btn-save">
-                ➕ Add Route
+            <button type="submit" name="add_route" class="adm-btn">
+                Save Route Details
             </button>
         </form>
 
-        <a href="view_routes.php" class="adm-back">⬅ Back to Routes</a>
-
+        <a href="view_routes.php" class="adm-back">Cancel and Go Back</a>
     </div>
 </div>
 
-</body>
-</html>
+<?php include("../../includes/footer.php"); ?>

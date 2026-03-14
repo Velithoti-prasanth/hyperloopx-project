@@ -40,8 +40,9 @@ $count_stmt->close();
 
 body {
     margin: 0;
-    padding-top: 80px; /* Space for fixed header */
+    padding-top: 80px; 
     background-color: var(--bg-dark);
+    font-family: 'Manrope', sans-serif;
 }
 
 /* ===== HIGH-TECH HUD HEADER ===== */
@@ -61,7 +62,6 @@ body {
     z-index: 1000;
 }
 
-/* The Glowing Track Line */
 .site-header::after {
     content: "";
     position: absolute;
@@ -82,7 +82,6 @@ body {
     align-items: center;
 }
 
-/* Logo Section */
 .brand {
     display: flex;
     align-items: center;
@@ -126,7 +125,6 @@ body {
     -webkit-text-fill-color: transparent;
 }
 
-/* Navigation HUD */
 .nav-menu {
     display: flex;
     align-items: center;
@@ -141,7 +139,7 @@ body {
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.5px;
-    padding: 8px 20px;
+    padding: 8px 18px;
     transition: 0.3s;
 }
 
@@ -149,7 +147,6 @@ body {
     color: #fff;
 }
 
-/* Hover "Scanner" Effect */
 .nav-item::before {
     content: "";
     position: absolute;
@@ -166,7 +163,6 @@ body {
     width: 40%;
 }
 
-/* Profile Section */
 .header-right {
     display: flex;
     align-items: center;
@@ -202,7 +198,6 @@ body {
     100% { opacity: 1; }
 }
 
-/* Notification Bell Styles */
 .noti-btn {
     position: relative;
     text-decoration: none;
@@ -251,7 +246,7 @@ body {
     box-shadow: 0 0 15px rgba(239, 68, 68, 0.4);
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1100px) {
     .nav-menu, .status-indicator { display: none; }
 }
 </style>
@@ -269,16 +264,12 @@ body {
             <a href="dashboard.php" class="nav-item <?= $current_page=='dashboard.php'?'active':'' ?>">Home</a>
             <a href="search.php" class="nav-item <?= $current_page=='search.php'?'active':'' ?>">Find Pods</a>
             <a href="my_bookings.php" class="nav-item <?= $current_page=='my_bookings.php'?'active':'' ?>">My Bookings</a>
+            <a href="support.php" class="nav-item <?= $current_page=='support.php'?'active':'' ?>">Support Hub</a>
             <a href="profile.php" class="nav-item <?= $current_page=='profile.php'?'active':'' ?>">Profile</a>
         </nav>
 
         <div class="header-right">
-            <a href="notifications.php" class="noti-btn" title="Alerts">
-                <span>🔔</span>
-                <?php if ($unread_count > 0): ?>
-                    <span class="unread-badge"><?= $unread_count ?></span>
-                <?php endif; ?>
-            </a>
+           
 
             <div class="status-indicator">
                 <div class="status-dot"></div>

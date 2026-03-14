@@ -1,11 +1,14 @@
 <?php
 include("../includes/auth_check.php");
 include("../config/db.php");
-include("../includes/passenger_header.php");
 
-/* ===== DATE CONSTRAINTS ===== */
+/* ===== DATE & TIME CONSTRAINTS ===== */
+// Set timezone to ensure global accuracy (Adjust 'Asia/Kolkata' to your local zone)
+date_default_timezone_set('Asia/Kolkata'); 
+
 $today = date('Y-m-d');
-$max_date = date('Y-m-d', strtotime('+1 month')); // Limit selection to 1 month ahead
+$current_time = date('H:i:s');
+$max_date = date('Y-m-d', strtotime('+1 month'));
 
 $results = null;
 $source = $destination = "";
@@ -17,18 +20,35 @@ if (isset($_GET['search'])) {
     $destination = $_GET['destination'] ?? '';
     $search_date = $_GET['travel_date'] ?? $today;
 
-    // Use prepared statements for security
-    // Logic: We match route and let the PHP loop handle the "Today" date display
-    $stmt = $conn->prepare("
+    // Logic: 
+    // 1. Match Route.
+    // 2. If search_date is TODAY, only show departures GREATER than current time.
+    // 3. If search_date is FUTURE, show all departures.
+    
+    $query = "
         SELECT s.id AS schedule_id, r.source, r.destination,
                p.pod_name, s.departure_time, s.arrival_time, s.fare
         FROM schedules s
         JOIN routes r ON s.route_id = r.id
         JOIN pods p ON s.pod_id = p.id
         WHERE r.source = ? AND r.destination = ?
-        ORDER BY TIME(s.departure_time) ASC
-    ");
-    $stmt->bind_param("ss", $source, $destination);
+    ";
+
+    // If searching for today, filter by time
+    if ($search_date == $today) {
+        $query .= " AND TIME(s.departure_time) > TIME(?) ";
+    }
+
+    $query .= " ORDER BY TIME(s.departure_time) ASC";
+
+    $stmt = $conn->prepare($query);
+    
+    if ($search_date == $today) {
+        $stmt->bind_param("sss", $source, $destination, $current_time);
+    } else {
+        $stmt->bind_param("ss", $source, $destination);
+    }
+
     $stmt->execute();
     $results = $stmt->get_result();
     $stmt->close();
@@ -38,6 +58,8 @@ if (isset($_GET['search'])) {
 $sources = $conn->query("SELECT DISTINCT source FROM routes");
 $destinations = $conn->query("SELECT DISTINCT destination FROM routes");
 ?>
+
+<?php include("../includes/passenger_header.php"); ?>
 
 <style>
 :root {
@@ -62,7 +84,6 @@ body {
     padding: 40px 20px 100px;
 }
 
-/* ===== SEARCH BOX HUD ===== */
 .psearch-box {
     background: var(--glass);
     border: 1px solid var(--glass-border);
@@ -91,7 +112,6 @@ body {
 
 .psearch-box h2 span { color: var(--accent); }
 
-/* Form Grid */
 .psearch-form {
     display: grid;
     grid-template-columns: 1fr 1fr 1.2fr auto;
@@ -109,12 +129,11 @@ body {
     font-weight: 800;
 }
 
-/* HIGH-CONTRAST INPUT FIX */
 .psearch-group select, 
 .psearch-group input[type="date"] {
     width: 100%;
     padding: 16px;
-    background: #0f172a !important; /* Solid dark color to prevent mixing */
+    background: #0f172a !important;
     border: 1px solid var(--glass-border);
     border-radius: 15px;
     color: #ffffff !important;
@@ -123,13 +142,11 @@ body {
     cursor: pointer;
 }
 
-/* Fix for white text on white background in dropdowns */
 .psearch-group select option {
-    background-color: #0f172a; /* Force dark background */
-    color: #ffffff; /* Force white text */
+    background-color: #0f172a;
+    color: #ffffff;
 }
 
-/* Date picker icon color fix */
 ::-webkit-calendar-picker-indicator {
     filter: invert(1);
     cursor: pointer;
@@ -153,7 +170,6 @@ body {
     box-shadow: 0 15px 30px var(--accent-glow);
 }
 
-/* ===== RESULTS GRID ===== */
 .psearch-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
@@ -172,6 +188,7 @@ body {
     padding: 30px;
     border-radius: 35px;
     transition: 0.4s;
+    position: relative;
 }
 
 .psearch-card:hover {
@@ -240,6 +257,19 @@ body {
     border: 1px dashed var(--glass-border);
 }
 
+.status-badge {
+    position: absolute;
+    top: 15px;
+    right: 15px;
+    font-size: 8px;
+    background: #10b981;
+    color: white;
+    padding: 4px 8px;
+    border-radius: 6px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
 @media (max-width: 1000px) { .psearch-form { grid-template-columns: 1fr; } }
 </style>
 
@@ -296,6 +326,7 @@ body {
                     $time_arr = date('H:i', strtotime($row['arrival_time']));
                 ?>
                     <div class="psearch-card">
+                        <div class="status-badge">Available</div>
                         <div class="route-header">
                             <span class="station-name"><?= htmlspecialchars($row['source']) ?></span>
                             <span class="route-arrow">⌬</span>
@@ -326,9 +357,9 @@ body {
                                 <span style="font-size: 9px; color: var(--text-dim); text-transform: uppercase;">Transit Fare</span>
                                 <div class="fare-price">₹<?= number_format($row['fare'], 0) ?></div>
                             </div>
-                            <a href="book.php?schedule_id=<?= $row['schedule_id'] ?>&date=<?= $search_date ?>" class="psearch-book">
+                             <a href="seat_selection.php?schedule_id=<?= $row['schedule_id'] ?>&date=<?= $search_date ?>" class="psearch-book"> 
                                 Reserve ➔
-                            </a>
+                            </a> 
                         </div>
                     </div>
                 <?php endwhile; ?>
@@ -336,7 +367,7 @@ body {
                 <div class="psearch-info">
                     <div style="font-size: 40px; margin-bottom: 20px;">📡</div>
                     <h3>No Active Corridors Found</h3>
-                    <p>Try selecting a different terminal or another date within the next 30 days.</p>
+                    <p>Pods for this route have already departed for today or no schedules exist. Try a different date.</p>
                 </div>
             <?php endif; ?>
         </div>

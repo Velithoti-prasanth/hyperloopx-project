@@ -47,9 +47,7 @@ body::before {
     z-index: -1;
 }
 
-/* ======================================================
-    HERO SECTION
-====================================================== */
+
 .hero {
     position: relative;
     min-height: 100vh;
@@ -136,9 +134,7 @@ body::before {
     backdrop-filter: blur(10px);
 }
 
-/* ======================================================
-    ABOUT SECTION
-====================================================== */
+
 .about-section {
     max-width: 1200px;
     margin: 100px auto;
